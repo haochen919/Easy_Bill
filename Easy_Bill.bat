@@ -30,10 +30,21 @@ if not defined PORT set PORT=18527
 
 :: 运行项目
 echo 正在启动😎 Easy-Bill 😎项目...
-python manage.py runserver %HOST%:%PORT%
+
+rem 在新窗口中最小化启动Django
+start "Django Server" /min python manage.py runserver %HOST%:%PORT%
+
+rem 等待x秒让服务器启动
+timeout /t 0.2 /nobreak >nul
+
+rem 打开浏览器
+start "" "http://%HOST%:%PORT%"
+
+exit
 
 :: 如果程序异常退出，暂停显示错误信息
 if errorlevel 1 (
     echo 程序异常退出！
     pause
 )
+
