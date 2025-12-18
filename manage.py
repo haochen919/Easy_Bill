@@ -2,6 +2,7 @@
 """Django's command-line utility for administrative tasks."""
 import os
 import sys
+from dotenv import load_dotenv
 
 
 def main():
@@ -18,7 +19,10 @@ def main():
     
     # 如果是runserver命令且没有指定端口，则使用高端口并绑定到所有网络接口
     if len(sys.argv) > 1 and sys.argv[1] == 'runserver' and len(sys.argv) == 2:
-        sys.argv.append('0.0.0.0:18527')
+        load_dotenv()
+        host = os.environ.get('HOST')
+        port = os.environ.get('PORT')
+        sys.argv.append(f'{host}:{port}')
     
     execute_from_command_line(sys.argv)
 

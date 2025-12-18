@@ -189,6 +189,9 @@ def query_transactions(request):
     # 处理排序
     sort = request.GET.get('sort', '-transaction_date')
     transactions = transactions.order_by(sort)
+
+    resolved_start_date = None
+    resolved_end_date = None
     
     # 处理筛选条件
     if form.is_valid():
@@ -204,50 +207,71 @@ def query_transactions(request):
         date_range = form.cleaned_data.get('date_range')
         if date_range:
             today = datetime.now().date()
-            
+
             if date_range == '7days':
-                start_date = today - timedelta(days=7)
-                transactions = transactions.filter(transaction_date__gte=start_date)
+                resolved_start_date = today - timedelta(days=7)
+                resolved_end_date = today
+                transactions = transactions.filter(transaction_date__gte=resolved_start_date)
+
             elif date_range == '15days':
-                start_date = today - timedelta(days=15)
-                transactions = transactions.filter(transaction_date__gte=start_date)
+                resolved_start_date = today - timedelta(days=15)
+                resolved_end_date = today
+                transactions = transactions.filter(transaction_date__gte=resolved_start_date)
+
             elif date_range == 'this_month':
-                start_date = today.replace(day=1)
-                transactions = transactions.filter(transaction_date__gte=start_date)
+                resolved_start_date = today.replace(day=1)
+                resolved_end_date = today
+                transactions = transactions.filter(transaction_date__gte=resolved_start_date)
+
             elif date_range == 'last_month':
                 last_month = today.replace(day=1) - timedelta(days=1)
-                start_date = last_month.replace(day=1)
-                end_date = today.replace(day=1) - timedelta(days=1)
-                transactions = transactions.filter(transaction_date__gte=start_date, transaction_date__lte=end_date)
+                resolved_start_date = last_month.replace(day=1)
+                resolved_end_date = today.replace(day=1) - timedelta(days=1)
+                transactions = transactions.filter(
+                    transaction_date__gte=resolved_start_date,
+                    transaction_date__lte=resolved_end_date
+                )
+
             elif date_range == 'this_quarter':
                 current_quarter = (today.month - 1) // 3 + 1
-                start_date = today.replace(month=(current_quarter-1)*3+1, day=1)
-                transactions = transactions.filter(transaction_date__gte=start_date)
+                resolved_start_date = today.replace(month=(current_quarter-1)*3+1, day=1)
+                resolved_end_date = today
+                transactions = transactions.filter(transaction_date__gte=resolved_start_date)
+
             elif date_range == 'last_quarter':
                 current_quarter = (today.month - 1) // 3 + 1
                 if current_quarter == 1:
-                    start_date = today.replace(year=today.year-1, month=10, day=1)
-                    end_date = today.replace(year=today.year-1, month=12, day=31)
+                    resolved_start_date = today.replace(year=today.year-1, month=10, day=1)
+                    resolved_end_date = today.replace(year=today.year-1, month=12, day=31)
                 else:
-                    start_date = today.replace(month=((current_quarter-2)*3+1), day=1)
+                    resolved_start_date = today.replace(month=((current_quarter-2)*3+1), day=1)
                     end_month = (current_quarter-1)*3
-                    end_date = (today.replace(month=end_month+1, day=1) - timedelta(days=1))
-                transactions = transactions.filter(transaction_date__gte=start_date, transaction_date__lte=end_date)
+                    resolved_end_date = (today.replace(month=end_month+1, day=1) - timedelta(days=1))
+                transactions = transactions.filter(
+                    transaction_date__gte=resolved_start_date,
+                    transaction_date__lte=resolved_end_date
+                )
+
             elif date_range == 'this_year':
-                start_date = today.replace(month=1, day=1)
-                transactions = transactions.filter(transaction_date__gte=start_date)
+                resolved_start_date = today.replace(month=1, day=1)
+                resolved_end_date = today
+                transactions = transactions.filter(transaction_date__gte=resolved_start_date)
+
             elif date_range == 'last_year':
-                start_date = today.replace(year=today.year-1, month=1, day=1)
-                end_date = today.replace(year=today.year-1, month=12, day=31)
-                transactions = transactions.filter(transaction_date__gte=start_date, transaction_date__lte=end_date)
+                resolved_start_date = today.replace(year=today.year-1, month=1, day=1)
+                resolved_end_date = today.replace(year=today.year-1, month=12, day=31)
+                transactions = transactions.filter(
+                    transaction_date__gte=resolved_start_date,
+                    transaction_date__lte=resolved_end_date
+                )
+
             elif date_range == 'custom':
-                # 处理自定义日期范围
-                start_date = form.cleaned_data.get('start_date')
-                end_date = form.cleaned_data.get('end_date')
-                if start_date:
-                    transactions = transactions.filter(transaction_date__gte=start_date)
-                if end_date:
-                    transactions = transactions.filter(transaction_date__lte=end_date)
+                resolved_start_date = form.cleaned_data.get('start_date')
+                resolved_end_date = form.cleaned_data.get('end_date')
+                if resolved_start_date:
+                    transactions = transactions.filter(transaction_date__gte=resolved_start_date)
+                if resolved_end_date:
+                    transactions = transactions.filter(transaction_date__lte=resolved_end_date)
         
         # 金额范围筛选
         if form.cleaned_data.get('min_amount'):
@@ -265,7 +289,7 @@ def query_transactions(request):
             )
     
     # 准备图表数据
-    chart_data = prepare_chart_data(transactions)
+    chart_data = prepare_chart_data(transactions, start_date=resolved_start_date, end_date=resolved_end_date)
     
     return render(request, 'query.html', {
         'form': form,
@@ -274,7 +298,7 @@ def query_transactions(request):
         'sort': sort
     })
 
-def prepare_chart_data(transactions):
+def prepare_chart_data(transactions, start_date=None, end_date=None):
     # 类别分布数据
     category_data = {}
     for transaction in transactions:
@@ -291,30 +315,48 @@ def prepare_chart_data(transactions):
     category_values = [item[1] for item in sorted_categories]
     
     # 月度趋势数据
-    monthly_data = {}
-    income_monthly_data = {}
-    
-    for transaction in transactions:
-        month_key = transaction.transaction_date.strftime('%Y-%m')
-        
-        if transaction.category_code == 'L':  # 收入
-            if month_key in income_monthly_data:
-                income_monthly_data[month_key] += float(transaction.amount)
-            else:
-                income_monthly_data[month_key] = float(transaction.amount)
+    use_daily = False
+    if start_date and end_date:
+        span_days = (end_date - start_date).days + 1
+        use_daily = span_days <= 30
+
+    # 选择分组格式
+    fmt = '%Y-%m-%d' if use_daily else '%Y-%m'
+
+    # 聚合数据
+    expense_by_key = {}
+    income_by_key = {}
+    for t in transactions:
+        key = t.transaction_date.strftime(fmt)
+        if t.category_code == 'L':  # 收入
+            income_by_key[key] = income_by_key.get(key, 0) + float(t.amount)
         else:  # 支出
-            if month_key in monthly_data:
-                monthly_data[month_key] += float(transaction.amount)
-            else:
-                monthly_data[month_key] = float(transaction.amount)
-    
-    # 确保所有月份都有数据
-    all_months = sorted(set(list(monthly_data.keys()) + list(income_monthly_data.keys())))
-    
-    monthly_labels = all_months
-    expense_values = [monthly_data.get(month, 0) for month in all_months]
-    income_values = [income_monthly_data.get(month, 0) for month in all_months]
-    
+            expense_by_key[key] = expense_by_key.get(key, 0) + float(t.amount)
+
+    # 生成完整的标签序列（补齐空白日期/月份）
+    labels = []
+    if start_date and end_date:
+        if use_daily:
+            # 按天补齐
+            curr = start_date
+            while curr <= end_date:
+                labels.append(curr.strftime(fmt))
+                curr += timedelta(days=1)
+        else:
+            # 按月补齐（从每月1号开始）
+            m_start = start_date.replace(day=1)
+            m_end = end_date.replace(day=1)
+            curr = m_start
+            while curr <= m_end:
+                labels.append(curr.strftime(fmt))
+                curr = (curr + relativedelta(months=1))
+    else:
+        # 无明确范围时，退化为已有键的并集排序
+        labels = sorted(set(list(expense_by_key.keys()) + list(income_by_key.keys())))
+
+    expense_values = [expense_by_key.get(k, 0) for k in labels]
+    income_values = [income_by_key.get(k, 0) for k in labels]
+
     # 支付方式分布
     payment_data = {}
     for transaction in transactions:
@@ -336,7 +378,7 @@ def prepare_chart_data(transactions):
             'data': category_values
         },
         'monthly': {
-            'labels': monthly_labels,
+            'labels': labels,
             'expense_data': expense_values,
             'income_data': income_values
         },
