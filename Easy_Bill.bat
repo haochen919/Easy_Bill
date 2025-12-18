@@ -16,9 +16,21 @@ where python
 :: 设置项目路径
 ::cd /d D:\project\xx
 
+rem 读取当前目录的 .env 文件（格式：HOST=127.0.0.1, PORT=18527）
+if exist ".env" (
+  for /f "usebackq tokens=1,2 delims==" %%A in (".env") do (
+    if /i "%%A"=="HOST" set HOST=%%B
+    if /i "%%A"=="PORT" set PORT=%%B
+  )
+)
+
+rem 默认值（如果 .env 未设置）
+if not defined HOST set HOST=127.0.0.1
+if not defined PORT set PORT=18527
+
 :: 运行项目
-echo 正在启动 Easy-Bill 项目...
-python manage.py runserver 127.0.0.1:18527
+echo 正在启动😎 Easy-Bill 😎项目...
+python manage.py runserver %HOST%:%PORT%
 
 :: 如果程序异常退出，暂停显示错误信息
 if errorlevel 1 (
