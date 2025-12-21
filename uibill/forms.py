@@ -40,17 +40,18 @@ class TransactionQueryForm(forms.Form):
     payment_method = forms.ChoiceField(
         choices=PAYMENT_CHOICES, 
         required=False,
-        label='支付方式'
+        # label_suffix = '',
+        label='筛选交易方式💹'
     )
     category_code = forms.ChoiceField(
         choices=CATEGORY_CHOICES, 
         required=False,
-        label='类别'
+        label='筛选消费类别🧡'
     )
     date_range = forms.ChoiceField(
         choices=DATE_RANGE_CHOICES,
         required=False,
-        label='时间范围',
+        label='筛选时间范围🔃',
         initial='this_year'
     )
     start_date = forms.DateField(

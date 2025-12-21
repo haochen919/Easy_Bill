@@ -100,17 +100,18 @@
             <table class="table table-hover mb-0">
                 <thead class="table-light">
                     <tr>
-                        <th>日期</th>
-                        <th>金额</th>
-                        <th>类别</th>
-                        <th>描述</th>
-                        <th>支付方式</th>
+                        <th>✅交易日期</th>
+                        <th>✅交易项目</th>
+                        <th>✅交易金额</th>
+                        <th>✅消费类别</th> 
+                        <th>✅交易方式</th>
                     </tr>
                 </thead>
                 <tbody>
                     {% for transaction in recent_transactions %}
                     <tr>
                         <td>{{ transaction.transaction_date|date:"Y-m-d" }}</td>
+                        <td>{{ transaction.description }}</td>
                         <td class="{% if transaction.category_code == 'L' %}text-success{% else %}text-danger{% endif %}">
                             {% if transaction.category_code == 'L' %}+{% else %}-{% endif %}¥{{ transaction.amount|floatformat:2 }}
                         </td>
@@ -119,7 +120,7 @@
                                 {{ transaction.get_category_code_display }}
                             </span>
                         </td>
-                        <td>{{ transaction.description }}</td>
+                        
                         <td>
                             <small class="text-muted">{{ transaction.get_payment_method_display }}</small>
                         </td>
@@ -143,20 +144,26 @@
     <div class="modal-dialog">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title" id="recordModalLabel">记一笔</h5>
+                <h5 class="modal-title" id="recordModalLabel">记一笔🥳🥳</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body">
                 <form method="post" action="{% url 'add_transaction' %}" id="transactionForm">
                     {% csrf_token %}
                     <div class="mb-3">
-                        <label for="id_transaction_date" class="form-label">交易日期</label>
+                        <label for="id_transaction_date" class="form-label">✅交易日期</label>
+                        {% now "Y-m-d" as today %}
                         <input type="date" name="transaction_date" class="form-control" id="id_transaction_date" 
-                               value="{{ form.transaction_date.value|default:'' }}" required>
+                               value="{{ form.transaction_date.value|default:today }}" required>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="id_description" class="form-label">✅交易项目</label>
+                        <input type="text" name="description" class="form-control" id="id_description" required>
                     </div>
                     
                     <div class="mb-3">
-                        <label for="id_amount" class="form-label">金额</label>
+                        <label for="id_amount" class="form-label">✅交易金额</label>
                         <div class="input-group">
                             <span class="input-group-text">¥</span>
                             <input type="number" name="amount" class="form-control" id="id_amount" step="0.01" required>
@@ -164,38 +171,40 @@
                     </div>
                     
                     <div class="mb-3">
-                        <label for="id_category_code" class="form-label">类别</label>
-                        <select name="category_code" class="form-select" id="id_category_code" required>
-                            <option value="">请选择类别</option>
-                            {% for value, label in form.category_code.field.choices %}
-                            <option value="{{ value }}" {% if form.category_code.value == value %}selected{% endif %}>{{ label }}</option>
-                            {% endfor %}
-                        </select>
+                        <div class="d-flex gap-3">
+                            <div class="flex-fill">
+                                <label for="id_category_code" class="form-label text-danger">✅消费类别</label>
+                                <select name="category_code" class="form-select" id="id_category_code" required>
+                                    <option value="">请选择类别</option>
+                                    {% for value, label in form.category_code.field.choices %}
+                                    {% if value %}
+                                    <option value="{{ value }}" {% if form.category_code.value == value %}selected{% endif %}>{{ label }}</option>
+                                    {% endif %}
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="flex-fill">
+                                <label for="id_payment_method" class="form-label text-danger">✅交易方式</label>
+                                <select name="payment_method" class="form-select" id="id_payment_method" required>
+                                    <option value="">请选择交易方式</option>
+                                    {% for value, label in form.payment_method.field.choices %}
+                                    {% if value %}
+                                    <option value="{{ value }}" {% if form.payment_method.value == value %}selected{% endif %}>{{ label }}</option>
+                                    {% endif %}
+                                    {% endfor %}
+                                </select>
+                            </div>
+                        </div>
                     </div>
                     
                     <div class="mb-3">
-                        <label for="id_description" class="form-label">描述</label>
-                        <input type="text" name="description" class="form-control" id="id_description" required>
-                    </div>
-                    
-                    <div class="mb-3">
-                        <label for="id_payment_method" class="form-label">支付方式</label>
-                        <select name="payment_method" class="form-select" id="id_payment_method" required>
-                            <option value="">请选择支付方式</option>
-                            {% for value, label in form.payment_method.field.choices %}
-                            <option value="{{ value }}" {% if form.payment_method.value == value %}selected{% endif %}>{{ label }}</option>
-                            {% endfor %}
-                        </select>
-                    </div>
-                    
-                    <div class="mb-3">
-                        <label for="id_order_number" class="form-label">订单编号 (可选)</label>
+                        <label for="id_order_number" class="form-label">✅订单编号 (可选)</label>
                         <input type="text" name="order_number" class="form-control" id="id_order_number">
                     </div>
                     
                     <div class="d-grid gap-2">
-                        <button type="button" class="btn btn-primary" id="submitBtn">提交</button>
                         <button type="button" class="btn btn-success" id="submitContinueBtn">提交并继续</button>
+                        <button type="button" class="btn btn-primary" id="submitBtn">提交并返回</button> 
                     </div>
                 </form>
             </div>
@@ -317,7 +326,7 @@
                         const currentDate = document.getElementById('id_transaction_date').value;
                         document.getElementById('id_amount').value = '';
                         document.getElementById('id_description').value = '';
-                        document.getElementById('id_order_number').value = '';
+                        //document.getElementById('id_order_number').value = '';
                         document.getElementById('id_transaction_date').value = currentDate;
                         
                         // 显示成功消息在模态框外部
@@ -445,7 +454,9 @@
         function getCategoryCode(name) {
             const categoryMap = {
                 {% for code, label in form.category_code.field.choices %}
+                {% if code %}
                 "{{ label }}": "{{ code }}",
+                {% endif %}
                 {% endfor %}
             };
             return categoryMap[name] || "A";
@@ -455,7 +466,9 @@
         function getPaymentCode(name) {
             const paymentMap = {
                 {% for code, label in form.payment_method.field.choices %}
+                {% if code %}
                 "{{ label }}": "{{ code }}",
+                {% endif %}
                 {% endfor %}
             };
             return paymentMap[name] || "WCP";

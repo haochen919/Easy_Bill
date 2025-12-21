@@ -96,7 +96,7 @@
 <!-- 数据表格 -->
 <div class="card">
     <div class="card-header d-flex justify-content-between align-items-center">
-        <h5 class="mb-0">交易记录</h5>
+        <h5 class="mb-0">交易流水一览👇</h5>
         <div class="btn-group">
             <button type="button" class="btn btn-sm btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
                 排序方式
@@ -114,18 +114,19 @@
             <table class="table table-hover mb-0">
                 <thead class="table-light">
                     <tr>
-                        <th>日期</th>
-                        <th>金额</th>
-                        <th>类别</th>
-                        <th>描述</th>
-                        <th>支付方式</th>
-                        <th>订单编号</th>
+                        <th>✅交易日期</th>
+                        <th>✅交易项目</th>
+                        <th>✅交易金额</th>
+                        <th>✅消费类别</th>
+                        <th>✅交易方式</th>
+                        <th>✅订单编号</th>
                     </tr>
                 </thead>
                 <tbody>
                     {% for transaction in transactions %}
                     <tr>
                         <td>{{ transaction.transaction_date|date:"Y-m-d" }}</td>
+                        <td>{{ transaction.description }}</td>
                         <td class="{% if transaction.category_code == 'L' %}text-success{% else %}text-danger{% endif %}">
                             {% if transaction.category_code == 'L' %}+{% else %}-{% endif %}¥{{ transaction.amount|floatformat:2 }}
                         </td>
@@ -134,7 +135,6 @@
                                 {{ transaction.get_category_code_display }}
                             </span>
                         </td>
-                        <td>{{ transaction.description }}</td>
                         <td>{{ transaction.get_payment_method_display }}</td>
                         <td>
                             <small class="text-muted">{{ transaction.order_number|default:"-" }}</small>
