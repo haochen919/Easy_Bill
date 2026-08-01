@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+
+{% block title %}月度财务报告{% endblock %}
+
+{% block page_title %}月度财务报告{% endblock %}
+
+{% block header_actions %}
+<a href="{% url 'home' %}" class="btn btn-outline-secondary">
+    <i class="fas fa-arrow-left"></i> 返回首页
+</a>
+{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-body d-flex justify-content-between align-items-center flex-wrap">
+                <div>
+                    <h5 class="mb-1">自动生成，每月1号更新</h5>
+                    <p class="text-muted mb-0">系统会基于您的消费数据和预算执行情况，智能分析财务状况并给出建议。</p>
+                </div>
+                <div class="mt-3 mt-md-0">
+                    <a href="{% url 'query_transactions' %}" class="btn btn-primary">
+                        <i class="fas fa-chart-pie"></i> 查看统计分析
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% if reports %}
+<div class="row">
+    {% for report in reports %}
+    {% with summary=report.report_data.summary suggestions=report.report_data.suggestions %}
+    <div class="col-md-6 col-lg-4 mb-4">
+        <div class="card h-100">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">{{ report.year_month }}</h5>
+                {% if report.email_sent %}
+                <span class="badge bg-success"><i class="fas fa-envelope"></i> 已推送</span>
+                {% else %}
+                <span class="badge bg-secondary">未推送</span>
+                {% endif %}
+            </div>
+            <div class="card-body">
+                <div class="row text-center mb-3">
+                    <div class="col-4">
+                        <div class="text-success fw-bold">¥{{ summary.total_income|floatformat:2 }}</div>
+                        <small class="text-muted">收入</small>
+                    </div>
+                    <div class="col-4">
+                        <div class="text-danger fw-bold">¥{{ summary.total_expense|floatformat:2 }}</div>
+                        <small class="text-muted">支出</small>
+                    </div>
+                    <div class="col-4">
+                        <div class="text-primary fw-bold">¥{{ summary.balance|floatformat:2 }}</div>
+                        <small class="text-muted">结余</small>
+                    </div>
+                </div>
+
+                {% if suggestions.increase or suggestions.decrease %}
+                <div class="mb-2">
+                    {% if suggestions.increase %}
+                    <span class="badge bg-info me-1">{{ suggestions.increase|length }} 条增加建议</span>
+                    {% endif %}
+                    {% if suggestions.decrease %}
+                    <span class="badge bg-warning text-dark">{{ suggestions.decrease|length }} 条节约建议</span>
+                    {% endif %}
+                </div>
+                {% endif %}
+
+                <div class="d-grid">
+                    <a href="{% url 'report_detail' summary.year summary.month %}" class="btn btn-outline-primary">
+                        <i class="fas fa-file-alt"></i> 查看详情
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endwith %}
+    {% endfor %}
+</div>
+{% else %}
+<div class="card">
+    <div class="card-body text-center py-5">
+        <i class="fas fa-file-invoice-dollar text-muted fa-3x mb-3"></i>
+        <h5>暂无月度报告</h5>
+        <p class="text-muted">系统将在每月1号自动生成上月的财务报告。</p>
+        <p class="text-muted">您也可以手动生成：</p>
+        <code class="d-block bg-light p-2 rounded mb-3">python manage.py generate_report --year 2026 --month 6</code>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

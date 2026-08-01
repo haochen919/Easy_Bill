@@ -22,5 +22,9 @@ urlpatterns = [
     path('backup-restore/', views.backup_restore, name='backup_restore'),
     path('backup-data/', views.backup_data, name='backup_data'),
     path('restore-data/', views.restore_data, name='restore_data'),
+
+    # 月度财务报告
+    path('reports/', views.monthly_report_list, name='report_list'),
+    path('reports/<int:year>/<int:month>/', views.monthly_report_detail, name='report_detail'),
 ]
 

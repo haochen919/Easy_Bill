@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ summary.year_month }} 财务报告 - Easy Bill</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f8f9fa;
+            margin: 0;
+            padding: 20px;
+            color: #333;
+        }
+        .container {
+            max-width: 600px;
+            margin: 0 auto;
+            background-color: #ffffff;
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+        .header {
+            background-color: #3498db;
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+        .header h1 {
+            margin: 0;
+            font-size: 24px;
+        }
+        .header p {
+            margin: 10px 0 0;
+            opacity: 0.9;
+        }
+        .content {
+            padding: 30px;
+        }
+        .summary {
+            display: flex;
+            justify-content: space-around;
+            margin-bottom: 30px;
+            text-align: center;
+        }
+        .summary-item {
+            flex: 1;
+        }
+        .summary-item .value {
+            font-size: 22px;
+            font-weight: bold;
+        }
+        .summary-item .label {
+            font-size: 12px;
+            color: #666;
+            margin-top: 5px;
+        }
+        .income { color: #2ecc71; }
+        .expense { color: #e74c3c; }
+        .balance { color: #3498db; }
+        .suggestions {
+            margin-top: 20px;
+        }
+        .suggestion-title {
+            font-size: 16px;
+            font-weight: bold;
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #eee;
+        }
+        .suggestion-card {
+            background-color: #f8f9fa;
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 10px;
+            border-left: 4px solid #3498db;
+        }
+        .suggestion-card.increase {
+            border-left-color: #3498db;
+        }
+        .suggestion-card.decrease {
+            border-left-color: #e74c3c;
+        }
+        .suggestion-card.good {
+            border-left-color: #2ecc71;
+        }
+        .suggestion-card h4 {
+            margin: 0 0 8px;
+            font-size: 14px;
+        }
+        .suggestion-card p {
+            margin: 0;
+            font-size: 13px;
+            color: #555;
+            line-height: 1.5;
+        }
+        .cta {
+            text-align: center;
+            margin-top: 30px;
+            padding-top: 20px;
+            border-top: 1px solid #eee;
+        }
+        .btn {
+            display: inline-block;
+            background-color: #3498db;
+            color: white;
+            text-decoration: none;
+            padding: 12px 30px;
+            border-radius: 5px;
+            font-weight: bold;
+        }
+        .footer {
+            text-align: center;
+            padding: 20px;
+            font-size: 12px;
+            color: #999;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📊 {{ summary.year_month }} 财务报告</h1>
+            <p>Easy Bill 月度财务分析</p>
+        </div>
+        <div class="content">
+            <div class="summary">
+                <div class="summary-item">
+                    <div class="value income">¥{{ summary.total_income|floatformat:2 }}</div>
+                    <div class="label">总收入</div>
+                </div>
+                <div class="summary-item">
+                    <div class="value expense">¥{{ summary.total_expense|floatformat:2 }}</div>
+                    <div class="label">总支出</div>
+                </div>
+                <div class="summary-item">
+                    <div class="value balance">¥{{ summary.balance|floatformat:2 }}</div>
+                    <div class="label">结余</div>
+                </div>
+            </div>
+
+            {% if suggestions.increase %}
+            <div class="suggestions">
+                <div class="suggestion-title">💡 建议增加投入</div>
+                {% for item in suggestions.increase %}
+                <div class="suggestion-card increase">
+                    <h4>{{ item.category_name }} — 当前 ¥{{ item.current_amount|floatformat:2 }}</h4>
+                    <p>{{ item.reason }}</p>
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+
+            {% if suggestions.decrease %}
+            <div class="suggestions">
+                <div class="suggestion-title">⚠️ 建议控制支出</div>
+                {% for item in suggestions.decrease %}
+                <div class="suggestion-card decrease">
+                    <h4>{{ item.category_name }} — 当前 ¥{{ item.current_amount|floatformat:2 }}</h4>
+                    <p>{{ item.reason }}</p>
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+
+            {% if suggestions.good_habits %}
+            <div class="suggestions">
+                <div class="suggestion-title">👍 良好习惯</div>
+                {% for item in suggestions.good_habits %}
+                <div class="suggestion-card good">
+                    <h4>{{ item.category_name }}</h4>
+                    <p>{{ item.reason }}</p>
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+
+            {% if report_url %}
+            <div class="cta">
+                <a href="{{ report_url }}" class="btn">查看完整报告</a>
+            </div>
+            {% endif %}
+        </div>
+        <div class="footer">
+            <p>Easy Bill 个人记账系统 · 此邮件由系统自动发送</p>
+        </div>
+    </div>
+</body>
+</html>

@@ -1,16 +1,17 @@
 import pandas as pd
 import json
-from django.http import HttpResponse
-from django.shortcuts import render, redirect
+from django.http import HttpResponse, JsonResponse
+from django.shortcuts import render, redirect, get_object_or_404
+from django.urls import reverse
 from django.contrib import messages
 from django.db import transaction
 from django.db.models import Sum, Q
 from django.db.models.functions import TruncMonth
+from django.utils import timezone
 from datetime import datetime, timedelta
 from dateutil.relativedelta import relativedelta
-from .models import Transaction
-from .forms import TransactionForm, TransactionQueryForm
-from django.http import JsonResponse
+from .models import Transaction, Budget, MonthlyReport
+from .forms import TransactionForm, TransactionQueryForm, BudgetForm
 
 
 def home(request):
@@ -154,29 +155,6 @@ def import_excel(request):
             print(f"导入错误详情: {str(e)}")
             
     return render(request, 'import_excel.html')
-
-def download_template(request):
-    """下载Excel导入模板"""
-    # 创建示例数据
-    data = {
-        'transaction_date': ['2024-04-17'],
-        'amount': [500.00],
-        'category_code': ['A'],
-        'description': ['酒店消费'],
-        'payment_method': ['1'],
-        'order_number': ['zf-20240417']
-    }
-    
-    # 创建DataFrame
-    df = pd.DataFrame(data)
-    
-    # 创建响应
-    response = HttpResponse(content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
-    response['Content-Disposition'] = 'attachment; filename=transaction_template.xlsx'
-    
-    # 保存到响应
-    df.to_excel(response, index=False)
-    return response
 
 def query_transactions(request):
     # 添加默认的时间范围
@@ -765,5 +743,47 @@ def restore_data(request):
         messages.error(request, '无法解析备份文件，请确保文件格式正确')
     except Exception as e:
         messages.error(request, f'恢复数据时出错: {str(e)}')
-    
+
     return redirect('backup_restore')
+
+
+def monthly_report_list(request):
+    """月度报告列表"""
+    reports = MonthlyReport.objects.all()
+    return render(request, 'monthly_report_list.html', {
+        'reports': reports
+    })
+
+
+def monthly_report_detail(request, year, month):
+    """月度报告详情"""
+    year_month = f"{year}-{month:02d}"
+    report = get_object_or_404(MonthlyReport, year_month=year_month)
+
+    report_data = report.report_data
+    summary = report_data.get('summary', {})
+    mom = report_data.get('month_over_month', {})
+    category_breakdown = report_data.get('category_breakdown', [])
+    budget_analysis = report_data.get('budget_analysis', [])
+    suggestions = report_data.get('suggestions', {})
+    chart_data = report_data.get('chart_data', {})
+
+    # 判断是否有足够历史数据（至少2个月）
+    has_history = mom.get('prev_count', 0) > 0
+
+    # 计算储蓄率（避免在模板中使用不存在的过滤器）
+    savings_rate = 0
+    if summary.get('total_income', 0) > 0:
+        savings_rate = round((summary['balance'] / summary['total_income']) * 100, 1)
+
+    return render(request, 'monthly_report_detail.html', {
+        'report': report,
+        'summary': summary,
+        'mom': mom,
+        'category_breakdown': category_breakdown,
+        'budget_analysis': budget_analysis,
+        'suggestions': suggestions,
+        'chart_data_json': json.dumps(chart_data),
+        'has_history': has_history,
+        'savings_rate': savings_rate,
+    })

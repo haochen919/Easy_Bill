@@ -1,0 +1,368 @@
+{% extends "base.html" %}
+
+{% block title %}{{ summary.year_month }} 财务报告{% endblock %}
+
+{% block page_title %}{{ summary.year_month }} 财务报告{% endblock %}
+
+{% block header_actions %}
+<div class="d-flex gap-2">
+    <a href="{% url 'report_list' %}" class="btn btn-outline-secondary">
+        <i class="fas fa-list"></i> 报告列表
+    </a>
+    <a href="{% url 'home' %}" class="btn btn-outline-primary">
+        <i class="fas fa-home"></i> 首页
+    </a>
+</div>
+{% endblock %}
+
+{% block content %}
+
+{% if not has_history %}
+<div class="alert alert-info mb-4">
+    <i class="fas fa-info-circle"></i>
+    <strong>数据积累中</strong> — 历史数据不足，环比分析和部分智能建议将在积累更多月份数据后更加准确。
+</div>
+{% endif %}
+
+<!-- 摘要卡片 -->
+<div class="row mb-4">
+    <div class="col-md-3 col-6 mb-3 mb-md-0">
+        <div class="card stat-card h-100">
+            <div class="card-body text-center">
+                <div class="label mb-2">总收入</div>
+                <div class="value text-success">¥{{ summary.total_income|floatformat:2 }}</div>
+                {% if has_history %}
+                <small class="{% if mom.income_change_pct >= 0 %}text-success{% else %}text-danger{% endif %}">
+                    <i class="fas fa-{% if mom.income_change_pct >= 0 %}arrow-up{% else %}arrow-down{% endif %}"></i>
+                    {% if mom.income_change_pct >= 0 %}+<{% endif %}{{ mom.income_change_pct }}%
+                </small>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 col-6 mb-3 mb-md-0">
+        <div class="card stat-card h-100">
+            <div class="card-body text-center">
+                <div class="label mb-2">总支出</div>
+                <div class="value text-danger">¥{{ summary.total_expense|floatformat:2 }}</div>
+                {% if has_history %}
+                <small class="{% if mom.expense_change_pct > 0 %}text-danger{% else %}text-success{% endif %}">
+                    <i class="fas fa-{% if mom.expense_change_pct > 0 %}arrow-up{% else %}arrow-down{% endif %}"></i>
+                    {% if mom.expense_change_pct >= 0 %}+<{% endif %}{{ mom.expense_change_pct }}%
+                </small>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 col-6">
+        <div class="card stat-card h-100">
+            <div class="card-body text-center">
+                <div class="label mb-2">结余</div>
+                <div class="value {% if summary.balance >= 0 %}text-primary{% else %}text-danger{% endif %}">
+                    ¥{{ summary.balance|floatformat:2 }}
+                </div>
+                <small class="text-muted">{{ summary.transaction_count }} 笔交易</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 col-6">
+        <div class="card stat-card h-100">
+            <div class="card-body text-center">
+                <div class="label mb-2">储蓄率</div>
+                <div class="value text-primary">
+                    {{ savings_rate }}%
+                </div>
+                <small class="text-muted">结余 / 收入</small>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 智能建议 -->
+{% if suggestions.increase or suggestions.decrease or suggestions.good_habits %}
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fas fa-lightbulb"></i> 智能财务建议</h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    {% if suggestions.increase %}
+                    <div class="col-md-4 mb-3">
+                        <h6 class="text-info"><i class="fas fa-arrow-up"></i> 建议增加投入</h6>
+                        {% for item in suggestions.increase %}
+                        <div class="alert alert-info py-2">
+                            <strong>{{ item.category_name }}</strong>
+                            <p class="mb-0 small">{{ item.reason }}</p>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% endif %}
+
+                    {% if suggestions.decrease %}
+                    <div class="col-md-4 mb-3">
+                        <h6 class="text-danger"><i class="fas fa-arrow-down"></i> 建议控制支出</h6>
+                        {% for item in suggestions.decrease %}
+                        <div class="alert alert-danger py-2">
+                            <strong>{{ item.category_name }}</strong>
+                            <p class="mb-0 small">{{ item.reason }}</p>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% endif %}
+
+                    {% if suggestions.good_habits %}
+                    <div class="col-md-4 mb-3">
+                        <h6 class="text-success"><i class="fas fa-check-circle"></i> 良好习惯</h6>
+                        {% for item in suggestions.good_habits %}
+                        <div class="alert alert-success py-2">
+                            <strong>{{ item.category_name }}</strong>
+                            <p class="mb-0 small">{{ item.reason }}</p>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- 图表区域 -->
+<div class="row mb-4">
+    <div class="col-md-6 mb-4">
+        <div class="card h-100">
+            <div class="card-header">
+                <h5 class="mb-0">类别支出分布</h5>
+            </div>
+            <div class="card-body">
+                <div style="height: 300px;">
+                    <canvas id="categoryChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6 mb-4">
+        <div class="card h-100">
+            <div class="card-header">
+                <h5 class="mb-0">预算执行对比</h5>
+            </div>
+            <div class="card-body">
+                <div style="height: 300px;">
+                    <canvas id="budgetChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 类别明细 -->
+<div class="card mb-4">
+    <div class="card-header">
+        <h5 class="mb-0">类别支出明细</h5>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>类别</th>
+                        <th class="text-end">金额</th>
+                        <th class="text-end">支出占比</th>
+                        <th class="text-end">占收入比</th>
+                        <th class="text-end">环比</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for cat in category_breakdown %}
+                    <tr>
+                        <td>{{ cat.name }}</td>
+                        <td class="text-end">¥{{ cat.amount|floatformat:2 }}</td>
+                        <td class="text-end">{{ cat.expense_pct }}%</td>
+                        <td class="text-end">{{ cat.income_pct }}%</td>
+                        <td class="text-end {% if cat.trend_pct > 0 %}text-danger{% elif cat.trend_pct < 0 %}text-success{% endif %}">
+                            {% if cat.trend_pct > 0 %}+<{% endif %}{{ cat.trend_pct }}%
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="5" class="text-center py-3 text-muted">本月暂无支出记录</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- 预算执行 -->
+{% if budget_analysis %}
+<div class="card mb-4">
+    <div class="card-header">
+        <h5 class="mb-0">预算执行情况</h5>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>类别</th>
+                        <th class="text-end">预算金额</th>
+                        <th class="text-end">本月支出</th>
+                        <th class="text-end">剩余</th>
+                        <th>使用进度</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for b in budget_analysis %}
+                    <tr>
+                        <td>{{ b.category_name }}</td>
+                        <td class="text-end">¥{{ b.budget_amount|floatformat:2 }}</td>
+                        <td class="text-end">¥{{ b.month_spent|floatformat:2 }}</td>
+                        <td class="text-end {% if b.remaining < 0 %}text-danger{% endif %}">
+                            ¥{{ b.remaining|floatformat:2 }}
+                        </td>
+                        <td>
+                            <div class="progress" style="height: 10px;">
+                                <div class="progress-bar {% if b.status == 'over' %}bg-danger{% elif b.status == 'warning' %}bg-warning{% else %}bg-success{% endif %}"
+                                     role="progressbar"
+                                     style="width: {{ b.usage_pct }}%;"
+                                     aria-valuenow="{{ b.usage_pct }}"
+                                     aria-valuemin="0"
+                                     aria-valuemax="100">
+                                </div>
+                            </div>
+                            <small class="text-muted">{{ b.usage_pct }}%</small>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- 生成信息 -->
+<div class="text-center text-muted small mb-4">
+    <p>报告生成时间：{{ report.created_at|date:"Y-m-d H:i" }}</p>
+    {% if report.email_sent %}
+    <p><i class="fas fa-envelope"></i> 邮件已于 {{ report.email_sent_at|date:"Y-m-d H:i" }} 推送</p>
+    {% endif %}
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    const chartData = JSON.parse('{{ chart_data_json|safe }}');
+
+    const colors = {
+        primary: [
+            '#3498db', '#2ecc71', '#e74c3c', '#f39c12', '#9b59b6',
+            '#1abc9c', '#d35400', '#34495e', '#16a085', '#c0392b',
+            '#8e44ad', '#27ae60'
+        ],
+        budget_planned: 'rgba(52, 152, 219, 0.7)',
+        budget_actual: 'rgba(231, 76, 60, 0.7)',
+        budget_planned_border: '#3498db',
+        budget_actual_border: '#e74c3c'
+    };
+
+    document.addEventListener('DOMContentLoaded', function() {
+        // 类别支出分布饼图
+        const categoryCtx = document.getElementById('categoryChart');
+        if (categoryCtx && chartData.category_labels.length > 0) {
+            new Chart(categoryCtx.getContext('2d'), {
+                type: 'doughnut',
+                data: {
+                    labels: chartData.category_labels,
+                    datasets: [{
+                        data: chartData.category_values,
+                        backgroundColor: colors.primary,
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'right',
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    const label = context.label || '';
+                                    const value = context.raw || 0;
+                                    const total = context.dataset.data.reduce((a, b) => a + b, 0);
+                                    const percentage = total > 0 ? Math.round((value / total) * 100) : 0;
+                                    return `${label}: ¥${value.toFixed(2)} (${percentage}%)`;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        } else if (categoryCtx) {
+            categoryCtx.parentNode.innerHTML = '<p class="text-center text-muted py-5">暂无支出数据</p>';
+        }
+
+        // 预算执行对比柱状图
+        const budgetCtx = document.getElementById('budgetChart');
+        if (budgetCtx && chartData.budget_labels.length > 0) {
+            new Chart(budgetCtx.getContext('2d'), {
+                type: 'bar',
+                data: {
+                    labels: chartData.budget_labels,
+                    datasets: [
+                        {
+                            label: '预算金额',
+                            data: chartData.budget_planned,
+                            backgroundColor: colors.budget_planned,
+                            borderColor: colors.budget_planned_border,
+                            borderWidth: 1
+                        },
+                        {
+                            label: '实际支出',
+                            data: chartData.budget_actual,
+                            backgroundColor: colors.budget_actual,
+                            borderColor: colors.budget_actual_border,
+                            borderWidth: 1
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                callback: function(value) {
+                                    return '¥' + value;
+                                }
+                            }
+                        }
+                    },
+                    plugins: {
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    const label = context.dataset.label || '';
+                                    const value = context.raw || 0;
+                                    return `${label}: ¥${value.toFixed(2)}`;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        } else if (budgetCtx) {
+            budgetCtx.parentNode.innerHTML = '<p class="text-center text-muted py-5">暂无预算数据</p>';
+        }
+    });
+</script>
+{% endblock %}

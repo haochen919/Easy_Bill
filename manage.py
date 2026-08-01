@@ -17,9 +17,11 @@ def main():
             "forget to activate a virtual environment?"
         ) from exc
     
+    # 加载环境变量（邮件配置、HOST/PORT 等）
+    load_dotenv()
+
     # 如果是runserver命令且没有指定端口，则使用高端口并绑定到所有网络接口
     if len(sys.argv) > 1 and sys.argv[1] == 'runserver' and len(sys.argv) == 2:
-        load_dotenv()
         host = os.environ.get('HOST')
         port = os.environ.get('PORT')
         sys.argv.append(f'{host}:{port}')
