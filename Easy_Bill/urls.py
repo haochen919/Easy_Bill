@@ -25,6 +25,8 @@ urlpatterns = [
 
     # 月度财务报告
     path('reports/', views.monthly_report_list, name='report_list'),
+    path('reports/generate/', views.generate_report_view, name='generate_report'),
     path('reports/<int:year>/<int:month>/', views.monthly_report_detail, name='report_detail'),
+    path('reports/<int:year>/<int:month>/send-email/', views.send_report_email_view, name='send_report_email'),
 ]
 

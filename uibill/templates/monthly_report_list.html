@@ -16,10 +16,13 @@
         <div class="card">
             <div class="card-body d-flex justify-content-between align-items-center flex-wrap">
                 <div>
-                    <h5 class="mb-1">自动生成，每月1号更新</h5>
-                    <p class="text-muted mb-0">系统会基于您的消费数据和预算执行情况，智能分析财务状况并给出建议。</p>
+                    <h5 class="mb-1">月度财务报告</h5>
+                    <p class="text-muted mb-0">系统会基于您的消费数据和预算执行情况，智能分析财务状况并给出建议。每次打开首页时，系统会自动检查并生成缺失的上月报告。</p>
                 </div>
-                <div class="mt-3 mt-md-0">
+                <div class="mt-3 mt-md-0 d-flex gap-2">
+                    <a href="{% url 'generate_report' %}" class="btn btn-success">
+                        <i class="fas fa-magic"></i> 生成上月报告
+                    </a>
                     <a href="{% url 'query_transactions' %}" class="btn btn-primary">
                         <i class="fas fa-chart-pie"></i> 查看统计分析
                     </a>
@@ -86,9 +89,8 @@
     <div class="card-body text-center py-5">
         <i class="fas fa-file-invoice-dollar text-muted fa-3x mb-3"></i>
         <h5>暂无月度报告</h5>
-        <p class="text-muted">系统将在每月1号自动生成上月的财务报告。</p>
-        <p class="text-muted">您也可以手动生成：</p>
-        <code class="d-block bg-light p-2 rounded mb-3">python manage.py generate_report --year 2026 --month 6</code>
+        <p class="text-muted">打开首页时系统会自动检查并生成缺失的上月报告。</p>
+        <p class="text-muted">您也可以点击上方"生成上月报告"按钮手动生成。</p>
     </div>
 </div>
 {% endif %}

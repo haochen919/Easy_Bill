@@ -128,8 +128,13 @@ STATIC_URL = 'static/'
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 # django-crontab 定时任务配置
+# 每月1号 00:01 自动生成上月报告并发送邮件。
+# 说明：
+#   - 在 Linux 服务器部署时，运行 `python manage.py crontab add` 即可激活定时任务。
+#   - 在 Windows 上 crontab 不可用，但首页访问时会自动触发"懒生成"作为后备机制，
+#     两者互不冲突，可放心保留此配置。
 CRONJOBS = [
-    ('1 0 1 * *', 'uibill.cron.generate_monthly_report_cron', '>> /tmp/easy_bill_cron.log 2>&1'),
+    ('1 0 1 * *', 'uibill.cron.generate_monthly_report_cron', f'>> {BASE_DIR / "cron.log"} 2>&1'),
 ]
 
 # 邮件配置（从环境变量读取）

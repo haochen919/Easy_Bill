@@ -14,14 +14,50 @@ from .models import Transaction, Budget, MonthlyReport
 from .forms import TransactionForm, TransactionQueryForm, BudgetForm
 
 
+def _auto_generate_missing_report():
+    """
+    自动检测并生成缺失的上月报告。
+    采用懒生成策略：应用启动/首页访问时触发，无需定时任务。
+    """
+    from .reports import generate_monthly_report
+    from datetime import date
+
+    today = date.today()
+
+    # 计算上个月
+    if today.month == 1:
+        year = today.year - 1
+        month = 12
+    else:
+        year = today.year
+        month = today.month - 1
+
+    year_month = f"{year}-{month:02d}"
+
+    # 如果上个月的报告不存在，则自动生成
+    if not MonthlyReport.objects.filter(year_month=year_month).exists():
+        try:
+            generate_monthly_report(year, month)
+            return year_month
+        except Exception:
+            # 静默失败，不影响用户正常使用首页
+            pass
+    return None
+
+
 def home(request):
+    # 自动检测并生成缺失的报告（懒生成）
+    auto_generated = _auto_generate_missing_report()
+    if auto_generated:
+        messages.info(request, f'已自动为您生成 {auto_generated} 的月度财务报告。')
+
     # 获取最近的10条记录
     recent_transactions = Transaction.objects.all().order_by('-transaction_date')[:10]
-    
+
     # 获取当前月份的数据
     today = datetime.now().date()
     first_day_of_month = today.replace(day=1)
-    
+
     # 计算本月支出
     monthly_expense = Transaction.objects.filter(
         transaction_date__gte=first_day_of_month,
@@ -31,7 +67,7 @@ def home(request):
     ).aggregate(
         total=Sum('amount')
     )['total'] or 0
-    
+
     # 计算本月收入
     monthly_income = Transaction.objects.filter(
         transaction_date__gte=first_day_of_month,
@@ -44,7 +80,7 @@ def home(request):
     # 格式化
     monthly_expense = round(monthly_expense, 2)
     monthly_income = round(monthly_income, 2)
-    
+
     # 计算本月结余
     monthly_balance = monthly_income - monthly_expense
 
@@ -56,14 +92,15 @@ def home(request):
         'payment_method': transaction_data.get('payment'),
     }
     form = TransactionForm(initial=initial_data)
-    
+
     return render(request, 'home.html', {
         'form': form,
         'transaction_data': request.session.get('transaction_data', {}),
         'recent_transactions': recent_transactions,
         'monthly_expense': monthly_expense,
         'monthly_income': monthly_income,
-        'monthly_balance': monthly_balance
+        'monthly_balance': monthly_balance,
+        'auto_generated': auto_generated,
     })
 
 def add_transaction(request):
@@ -753,6 +790,74 @@ def monthly_report_list(request):
     return render(request, 'monthly_report_list.html', {
         'reports': reports
     })
+
+
+def generate_report_view(request):
+    """手动生成指定月份报告的视图"""
+    from .reports import generate_monthly_report, send_report_email
+    from django.conf import settings
+    from datetime import date
+
+    year = request.GET.get('year', type=int)
+    month = request.GET.get('month', type=int)
+
+    if year is None or month is None:
+        today = date.today()
+        if today.month == 1:
+            year = today.year - 1
+            month = 12
+        else:
+            year = today.year
+            month = today.month - 1
+
+    try:
+        report = generate_monthly_report(year, month, force=True)
+        messages.success(
+            request,
+            f"{report.year_month} 报告已生成！收入 ¥{report.report_data['summary']['total_income']:.2f}，"
+            f"支出 ¥{report.report_data['summary']['total_expense']:.2f}"
+        )
+
+        # 尝试发送邮件
+        if settings.REPORT_EMAIL_TO:
+            base_url = request.build_absolute_uri('/').rstrip('/')
+            email_success = send_report_email(report, base_url=base_url)
+            if email_success:
+                messages.success(request, '报告邮件已发送！')
+            else:
+                messages.warning(request, '报告已生成，但邮件发送失败，请检查邮箱配置。')
+        else:
+            messages.info(request, '报告已生成（未配置邮件收件人，跳过邮件发送）。')
+
+    except Exception as e:
+        messages.error(request, f'报告生成失败：{e}')
+
+    return redirect('report_list')
+
+
+def send_report_email_view(request, year, month):
+    """手动发送报告邮件的视图"""
+    from .reports import send_report_email
+    from django.conf import settings
+
+    year_month = f"{year}-{month:02d}"
+    report = get_object_or_404(MonthlyReport, year_month=year_month)
+
+    if not settings.REPORT_EMAIL_TO:
+        messages.warning(request, '未配置邮件收件人，请在环境变量中设置 REPORT_EMAIL_TO。')
+        return redirect('report_detail', year=year, month=month)
+
+    try:
+        base_url = request.build_absolute_uri('/').rstrip('/')
+        success = send_report_email(report, base_url=base_url)
+        if success:
+            messages.success(request, f'{year_month} 报告邮件已发送！')
+        else:
+            messages.error(request, '邮件发送失败，请检查 SMTP 配置。')
+    except Exception as e:
+        messages.error(request, f'邮件发送失败：{e}')
+
+    return redirect('report_detail', year=year, month=month)
 
 
 def monthly_report_detail(request, year, month):

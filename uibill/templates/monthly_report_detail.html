@@ -12,6 +12,11 @@
     <a href="{% url 'home' %}" class="btn btn-outline-primary">
         <i class="fas fa-home"></i> 首页
     </a>
+    {% if not report.email_sent %}
+    <a href="{% url 'send_report_email' summary.year summary.month %}" class="btn btn-success">
+        <i class="fas fa-envelope"></i> 发送邮件
+    </a>
+    {% endif %}
 </div>
 {% endblock %}
 
