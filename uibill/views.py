@@ -798,8 +798,18 @@ def generate_report_view(request):
     from django.conf import settings
     from datetime import date
 
-    year = request.GET.get('year', type=int)
-    month = request.GET.get('month', type=int)
+    year = request.GET.get('year')
+    month = request.GET.get('month')
+
+    try:
+        year = int(year) if year else None
+    except ValueError:
+        year = None
+
+    try:
+        month = int(month) if month else None
+    except ValueError:
+        month = None
 
     if year is None or month is None:
         today = date.today()
