@@ -1,5 +1,6 @@
 venv/
 migrations/
+staticfiles/
 *.pyc
 *.sqlite3
 *.log
