@@ -5,3 +5,4 @@ python-dateutil==2.9.0.post0
 django-crontab==0.6.0
 python-dotenv
 django-widget-tweaks
+whitenoise==6.12.0
